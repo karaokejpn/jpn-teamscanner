@@ -1,1 +1,104 @@
 
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JPN Karaoke-Fun Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      background: #111;
+      color: #d4af37;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+    }
+    .kaart {
+      max-width: 400px;
+      margin: 30px auto;
+      padding: 20px;
+      border: 1px solid #d4af37;
+      border-radius: 12px;
+    }
+    button {
+      background: #d4af37;
+      color: #111;
+      padding: 14px;
+      border: 0;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: bold;
+      width: 100%;
+      margin-top: 15px;
+    }
+    #resultaat {
+      font-size: 22px;
+      margin: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="kaart">
+    <h2>JPN@ Karaoke-Fun</h2>
+    <h3>Klantenkaart QR-scanner</h3>
+
+    <div id="reader"></div>
+
+    <p id="melding">Druk op de knop om te starten.</p>
+    <div id="resultaat"></div>
+
+    <button onclick="startScanner()">Camera starten</button>
+  </div>
+
+  <script>
+    let scanner = null;
+    let bezig = false;
+
+    function startScanner() {
+      if (bezig) return;
+
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('melding').textContent =
+          'QR-scanner kon niet geladen worden.';
+        return;
+      }
+
+      scanner = new Html5Qrcode('reader');
+      document.getElementById('melding').textContent =
+        'Camera wordt gestart...';
+
+      scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: 250 },
+        function(tekst) {
+          let klantnummer = tekst.trim();
+
+          try {
+            const url = new URL(tekst);
+            klantnummer =
+              url.searchParams.get('klant') || klantnummer;
+          } catch (e) {}
+
+          document.getElementById('resultaat').textContent =
+            'Klantnummer: ' + klantnummer;
+
+          document.getElementById('melding').textContent =
+            'QR-code succesvol gelezen!';
+
+          scanner.stop().then(function() {
+            bezig = false;
+          });
+        }
+      ).then(function() {
+        bezig = true;
+        document.getElementById('melding').textContent =
+          'Richt de camera op de klantenkaart.';
+      }).catch(function(error) {
+        document.getElementById('melding').textContent =
+          'Camera niet beschikbaar: ' + error;
+      });
+    }
+  </script>
+</body>
+</html>
