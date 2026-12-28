@@ -186,58 +186,59 @@
           "Camera niet beschikbaar. Controleer de cameratoegang.";
       }
     }
-
     async function bezoekRegistreren(klantnummer) {
-      document.getElementById("melding").textContent =
-        "Bezoek wordt geregistreerd...";
+  document.getElementById("melding").textContent =
+    "Bezoek wordt geregistreerd...";
 
-      try {
-        const antwoord = await verstuur({
-          action: "register",
-          klantnummer: klantnummer,
-          token: teamToken
-        });
+  try {
+    const antwoord = await verstuur({
+      action: "register",
+      klantnummer: klantnummer,
+      token: teamToken
+    });
 
-       if (antwoord.success) {
-  document.getElementById("resultaat").textContent =
-    "Klantnummer: " + klantnummer + "\n" +
-    (typeof antwoord.result === "string"
-      ? antwoord.result
-      : JSON.stringify(antwoord.result));
-} else {
-  document.getElementById("resultaat").textContent =
-    antwoord.message || "Registratie niet gelukt.";
+    if (antwoord.success) {
+      document.getElementById("resultaat").textContent =
+        "Klantnummer: " + klantnummer + "\n" +
+        (typeof antwoord.result === "string"
+          ? antwoord.result
+          : JSON.stringify(antwoord.result));
+    } else {
+      document.getElementById("resultaat").textContent =
+        antwoord.message || "Registratie niet gelukt.";
+    }
+
+    document.getElementById("melding").textContent =
+      "Scan klaar.";
+
+  } catch (fout) {
+    document.getElementById("melding").textContent =
+      "Verbinding mislukt. Controleer eerst of het bezoek geregistreerd is.";
+  } finally {
+    registreren = false;
+  }
 }
-          document.getElementById("resultaat").textContent =
-            antwoord.message || "Registratie niet gelukt.";
-        }
+ async function afmelden() {
+  if (scanner && bezig) {
+    try {
+      await scanner.stop();
+    } catch (e) {}
+  }
 
-        document.getElementById("melding").textContent =
-          "Scan klaar.";
+  bezig = false;
+  registreren = false;
+  teamToken = "";
 
-      } catch (fout) {
-        document.getElementById("melding").textContent =
-          "Verbinding mislukt. Bezoek niet opnieuw scannen zonder eerst te controleren.";
-      }
-
-      registreren = false;
-    }
-
-    async function afmelden() {
-      if (scanner && bezig) {
-        try {
-          await scanner.stop();
-        } catch (e) {}
-      }
-
-      bezig = false;
-      teamToken = "";
-      document.getElementById("scanner").hidden = true;
-      document.getElementById("login").hidden = false;
-      document.getElementById("resultaat").textContent = "";
-      document.getElementById("melding").textContent =
-        "Je bent afgemeld.";
-    }
-  </script>
+  document.getElementById("scanner").hidden = true;
+  document.getElementById("login").hidden = false;
+  document.getElementById("resultaat").textContent = "";
+  document.getElementById("melding").textContent =
+    "Je bent afgemeld.";
+}   
+   </script>
 </body>
-</html>
+</html>   
+
+
+
+  
