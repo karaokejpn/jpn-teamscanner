@@ -201,7 +201,11 @@
         if (antwoord.success) {
           document.getElementById("resultaat").textContent =
             typeof antwoord.result === "string"
-              ? antwoord.result
+              document.getElementById("resultaat").textContent =
+  "Klantnummer: " + klantnummer + "\n" +
+  (typeof antwoord.result === "string"
+    ? antwoord.result
+    : JSON.stringify(antwoord.result));
               : JSON.stringify(antwoord.result);
         } else {
           document.getElementById("resultaat").textContent =
