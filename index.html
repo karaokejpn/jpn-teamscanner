@@ -5,7 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JPN Karaoke-Fun Teamscanner</title>
+
   <script src="https://unpkg.com/html5-qrcode"></script>
+
   <style>
     body {
       background: #111;
@@ -14,6 +16,7 @@
       text-align: center;
       padding: 20px;
     }
+
     .kaart {
       max-width: 400px;
       margin: 20px auto;
@@ -21,6 +24,7 @@
       border: 1px solid #d4af37;
       border-radius: 12px;
     }
+
     input, select, button {
       box-sizing: border-box;
       width: 100%;
@@ -29,58 +33,94 @@
       border-radius: 6px;
       font-size: 16px;
     }
+
     input, select {
       background: #222;
       color: white;
       border: 1px solid #d4af37;
     }
+
     button {
       background: #d4af37;
       color: #111;
       border: 0;
       font-weight: bold;
+      cursor: pointer;
     }
+
+    button:disabled {
+      opacity: 0.6;
+    }
+
     #melding, #resultaat {
       margin-top: 20px;
       overflow-wrap: anywhere;
+      white-space: pre-line;
+    }
+
+    #reader {
+      width: 100%;
+      margin-top: 15px;
     }
   </style>
 </head>
+
 <body>
   <div class="kaart">
+
     <h2>JPN@ Karaoke-Fun</h2>
     <h3>Teamscanner</h3>
 
     <section id="login">
+
       <select id="naam">
         <option value="">Kies je naam</option>
-        <option>Jay</option>
-        <option>Peter</option>
-        <option>Andy</option>
-        <option>Steven</option>
-        <option>Nel</option>
+        <option value="Jay">Jay</option>
+        <option value="Peter">Peter</option>
+        <option value="Andy">Andy</option>
+        <option value="Steven">Steven</option>
+        <option value="Nel">Nel</option>
       </select>
 
-      <input id="pincode" type="password"
-        inputmode="numeric" maxlength="6"
-        placeholder="Persoonlijke 6-cijferige pincode">
+      <input
+        id="pincode"
+        type="password"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="Persoonlijke 6-cijferige pincode"
+      >
 
-      <button onclick="aanmelden()">Aanmelden</button>
+      <button id="loginKnop" onclick="aanmelden()">
+        Aanmelden
+      </button>
+
     </section>
 
     <section id="scanner" hidden>
+
       <p id="teamnaam"></p>
+
       <div id="reader"></div>
-      <button onclick="startScanner()">Camera starten</button>
-      <button onclick="afmelden()">Afmelden</button>
+
+      <button id="cameraKnop" onclick="startScanner()">
+        Camera starten
+      </button>
+
+      <button onclick="afmelden()">
+        Afmelden
+      </button>
+
     </section>
 
     <p id="melding">Meld je aan om te beginnen.</p>
+
     <div id="resultaat"></div>
+
   </div>
 
   <script>
-    const API = "https://round-dust-cbd4.karaokejpn.workers.dev/";
+    const API =
+      "https://round-dust-cbd4.karaokejpn.workers.dev/";
 
     let teamToken = "";
     let scanner = null;
@@ -100,16 +140,26 @@
     }
 
     async function aanmelden() {
-      const naam = document.getElementById("naam").value;
-      const pincode = document.getElementById("pincode").value;
+      const naam =
+        document.getElementById("naam").value;
+
+      const pincode =
+        document.getElementById("pincode").value;
+
+      const melding =
+        document.getElementById("melding");
+
+      const knop =
+        document.getElementById("loginKnop");
 
       if (!naam || !/^[0-9]{6}$/.test(pincode)) {
-        document.getElementById("melding").textContent =
+        melding.textContent =
           "Kies je naam en vul je 6-cijferige pincode in.";
         return;
       }
 
-      document.getElementById("melding").textContent =
+      knop.disabled = true;
+      melding.textContent =
         "Aanmelden wordt gecontroleerd...";
 
       try {
@@ -119,30 +169,40 @@
           pincode: pincode
         });
 
-        if (!antwoord.success || !antwoord.result ||
-            !antwoord.result.geldig) {
-          document.getElementById("melding").textContent =
-            antwoord.message || "Naam of pincode niet correct.";
+        if (
+          !antwoord.success ||
+          !antwoord.result ||
+          !antwoord.result.geldig
+        ) {
+          melding.textContent =
+            antwoord.message ||
+            "Naam of pincode niet correct.";
           return;
         }
 
         teamToken = antwoord.result.token;
+
         document.getElementById("login").hidden = true;
         document.getElementById("scanner").hidden = false;
+
         document.getElementById("teamnaam").textContent =
           "Aangemeld als " + antwoord.result.naam;
-        document.getElementById("melding").textContent =
+
+        melding.textContent =
           "Je kunt nu een klantenkaart scannen.";
+
         document.getElementById("pincode").value = "";
 
       } catch (fout) {
-        document.getElementById("melding").textContent =
+        melding.textContent =
           "Verbinding mislukt. Probeer opnieuw.";
+      } finally {
+        knop.disabled = false;
       }
     }
 
     async function startScanner() {
-      if (bezig) return;
+      if (bezig || !teamToken) return;
 
       if (typeof Html5Qrcode === "undefined") {
         document.getElementById("melding").textContent =
@@ -151,6 +211,7 @@
       }
 
       scanner = new Html5Qrcode("reader");
+
       document.getElementById("melding").textContent =
         "Camera wordt gestart...";
 
@@ -158,8 +219,10 @@
         await scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: 250 },
+
           async function(tekst) {
             if (registreren) return;
+
             registreren = true;
 
             let klantnummer = tekst.trim();
@@ -170,7 +233,10 @@
                 url.searchParams.get("klant") || klantnummer;
             } catch (e) {}
 
-            await scanner.stop();
+            try {
+              await scanner.stop();
+            } catch (e) {}
+
             bezig = false;
 
             await bezoekRegistreren(klantnummer);
@@ -178,6 +244,7 @@
         );
 
         bezig = true;
+
         document.getElementById("melding").textContent =
           "Richt de camera op de klantenkaart.";
 
@@ -186,59 +253,70 @@
           "Camera niet beschikbaar. Controleer de cameratoegang.";
       }
     }
+
     async function bezoekRegistreren(klantnummer) {
-  document.getElementById("melding").textContent =
-    "Bezoek wordt geregistreerd...";
+      const melding =
+        document.getElementById("melding");
 
-  try {
-    const antwoord = await verstuur({
-      action: "register",
-      klantnummer: klantnummer,
-      token: teamToken
-    });
+      const resultaat =
+        document.getElementById("resultaat");
 
-    if (antwoord.success) {
-      document.getElementById("resultaat").textContent =
-        "Klantnummer: " + klantnummer + "\n" +
-        (typeof antwoord.result === "string"
-          ? antwoord.result
-          : JSON.stringify(antwoord.result));
-    } else {
-      document.getElementById("resultaat").textContent =
-        antwoord.message || "Registratie niet gelukt.";
+      melding.textContent =
+        "Bezoek wordt geregistreerd...";
+
+      resultaat.textContent = "";
+
+      try {
+        const antwoord = await verstuur({
+          action: "register",
+          klantnummer: klantnummer,
+          token: teamToken
+        });
+
+        if (antwoord.success) {
+          resultaat.textContent =
+            "Klantnummer: " + klantnummer + "\n" +
+            (
+              typeof antwoord.result === "string"
+                ? antwoord.result
+                : JSON.stringify(antwoord.result)
+            );
+        } else {
+          resultaat.textContent =
+            antwoord.message ||
+            "Registratie niet gelukt.";
+        }
+
+        melding.textContent = "Scan klaar.";
+
+      } catch (fout) {
+        melding.textContent =
+          "Verbinding mislukt. Controleer eerst of het bezoek geregistreerd is.";
+      } finally {
+        registreren = false;
+      }
     }
 
-    document.getElementById("melding").textContent =
-      "Scan klaar.";
+    async function afmelden() {
+      if (scanner && bezig) {
+        try {
+          await scanner.stop();
+        } catch (e) {}
+      }
 
-  } catch (fout) {
-    document.getElementById("melding").textContent =
-      "Verbinding mislukt. Controleer eerst of het bezoek geregistreerd is.";
-  } finally {
-    registreren = false;
-  }
-}
- async function afmelden() {
-  if (scanner && bezig) {
-    try {
-      await scanner.stop();
-    } catch (e) {}
-  }
+      bezig = false;
+      registreren = false;
+      teamToken = "";
 
-  bezig = false;
-  registreren = false;
-  teamToken = "";
+      document.getElementById("scanner").hidden = true;
+      document.getElementById("login").hidden = false;
 
-  document.getElementById("scanner").hidden = true;
-  document.getElementById("login").hidden = false;
-  document.getElementById("resultaat").textContent = "";
-  document.getElementById("melding").textContent =
-    "Je bent afgemeld.";
-}   
-   </script>
+      document.getElementById("resultaat").textContent = "";
+
+      document.getElementById("melding").textContent =
+        "Je bent afgemeld.";
+    }
+  </script>
+
 </body>
-</html>   
-
-
-
-  
+</html>
