@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>JPN Karaoke-Fun Scanner</title>
+  <title>JPN Karaoke-Fun Teamscanner</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     body {
@@ -16,88 +16,223 @@
     }
     .kaart {
       max-width: 400px;
-      margin: 30px auto;
+      margin: 20px auto;
       padding: 20px;
       border: 1px solid #d4af37;
       border-radius: 12px;
     }
+    input, select, button {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 14px;
+      margin-top: 12px;
+      border-radius: 6px;
+      font-size: 16px;
+    }
+    input, select {
+      background: #222;
+      color: white;
+      border: 1px solid #d4af37;
+    }
     button {
       background: #d4af37;
       color: #111;
-      padding: 14px;
       border: 0;
-      border-radius: 6px;
-      font-size: 16px;
       font-weight: bold;
-      width: 100%;
-      margin-top: 15px;
     }
-    #resultaat {
-      font-size: 22px;
-      margin: 20px;
+    #melding, #resultaat {
+      margin-top: 20px;
+      overflow-wrap: anywhere;
     }
   </style>
 </head>
 <body>
   <div class="kaart">
     <h2>JPN@ Karaoke-Fun</h2>
-    <h3>Klantenkaart QR-scanner</h3>
+    <h3>Teamscanner</h3>
 
-    <div id="reader"></div>
+    <section id="login">
+      <select id="naam">
+        <option value="">Kies je naam</option>
+        <option>Jay</option>
+        <option>Peter</option>
+        <option>Andy</option>
+        <option>Steven</option>
+        <option>Nel</option>
+      </select>
 
-    <p id="melding">Druk op de knop om te starten.</p>
+      <input id="pincode" type="password"
+        inputmode="numeric" maxlength="6"
+        placeholder="Persoonlijke 6-cijferige pincode">
+
+      <button onclick="aanmelden()">Aanmelden</button>
+    </section>
+
+    <section id="scanner" hidden>
+      <p id="teamnaam"></p>
+      <div id="reader"></div>
+      <button onclick="startScanner()">Camera starten</button>
+      <button onclick="afmelden()">Afmelden</button>
+    </section>
+
+    <p id="melding">Meld je aan om te beginnen.</p>
     <div id="resultaat"></div>
-
-    <button onclick="startScanner()">Camera starten</button>
   </div>
 
   <script>
+    const API = "https://round-dust-cbd4.karaokejpn.workers.dev/";
+
+    let teamToken = "";
     let scanner = null;
     let bezig = false;
+    let registreren = false;
 
-    function startScanner() {
-      if (bezig) return;
+    async function verstuur(gegevens) {
+      const antwoord = await fetch(API, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(gegevens)
+      });
 
-      if (typeof Html5Qrcode === 'undefined') {
-        document.getElementById('melding').textContent =
-          'QR-scanner kon niet geladen worden.';
+      return await antwoord.json();
+    }
+
+    async function aanmelden() {
+      const naam = document.getElementById("naam").value;
+      const pincode = document.getElementById("pincode").value;
+
+      if (!naam || !/^[0-9]{6}$/.test(pincode)) {
+        document.getElementById("melding").textContent =
+          "Kies je naam en vul je 6-cijferige pincode in.";
         return;
       }
 
-      scanner = new Html5Qrcode('reader');
-      document.getElementById('melding').textContent =
-        'Camera wordt gestart...';
+      document.getElementById("melding").textContent =
+        "Aanmelden wordt gecontroleerd...";
 
-      scanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: 250 },
-        function(tekst) {
-          let klantnummer = tekst.trim();
+      try {
+        const antwoord = await verstuur({
+          action: "login",
+          naam: naam,
+          pincode: pincode
+        });
 
-          try {
-            const url = new URL(tekst);
-            klantnummer =
-              url.searchParams.get('klant') || klantnummer;
-          } catch (e) {}
-
-          document.getElementById('resultaat').textContent =
-            'Klantnummer: ' + klantnummer;
-
-          document.getElementById('melding').textContent =
-            'QR-code succesvol gelezen!';
-
-          scanner.stop().then(function() {
-            bezig = false;
-          });
+        if (!antwoord.success || !antwoord.result ||
+            !antwoord.result.geldig) {
+          document.getElementById("melding").textContent =
+            antwoord.message || "Naam of pincode niet correct.";
+          return;
         }
-      ).then(function() {
+
+        teamToken = antwoord.result.token;
+        document.getElementById("login").hidden = true;
+        document.getElementById("scanner").hidden = false;
+        document.getElementById("teamnaam").textContent =
+          "Aangemeld als " + antwoord.result.naam;
+        document.getElementById("melding").textContent =
+          "Je kunt nu een klantenkaart scannen.";
+        document.getElementById("pincode").value = "";
+
+      } catch (fout) {
+        document.getElementById("melding").textContent =
+          "Verbinding mislukt. Probeer opnieuw.";
+      }
+    }
+
+    async function startScanner() {
+      if (bezig) return;
+
+      if (typeof Html5Qrcode === "undefined") {
+        document.getElementById("melding").textContent =
+          "QR-scanner kon niet geladen worden.";
+        return;
+      }
+
+      scanner = new Html5Qrcode("reader");
+      document.getElementById("melding").textContent =
+        "Camera wordt gestart...";
+
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+          async function(tekst) {
+            if (registreren) return;
+            registreren = true;
+
+            let klantnummer = tekst.trim();
+
+            try {
+              const url = new URL(tekst);
+              klantnummer =
+                url.searchParams.get("klant") || klantnummer;
+            } catch (e) {}
+
+            await scanner.stop();
+            bezig = false;
+
+            await bezoekRegistreren(klantnummer);
+          }
+        );
+
         bezig = true;
-        document.getElementById('melding').textContent =
-          'Richt de camera op de klantenkaart.';
-      }).catch(function(error) {
-        document.getElementById('melding').textContent =
-          'Camera niet beschikbaar: ' + error;
-      });
+        document.getElementById("melding").textContent =
+          "Richt de camera op de klantenkaart.";
+
+      } catch (fout) {
+        document.getElementById("melding").textContent =
+          "Camera niet beschikbaar. Controleer de cameratoegang.";
+      }
+    }
+
+    async function bezoekRegistreren(klantnummer) {
+      document.getElementById("melding").textContent =
+        "Bezoek wordt geregistreerd...";
+
+      try {
+        const antwoord = await verstuur({
+          action: "register",
+          klantnummer: klantnummer,
+          token: teamToken
+        });
+
+        if (antwoord.success) {
+          document.getElementById("resultaat").textContent =
+            typeof antwoord.result === "string"
+              ? antwoord.result
+              : JSON.stringify(antwoord.result);
+        } else {
+          document.getElementById("resultaat").textContent =
+            antwoord.message || "Registratie niet gelukt.";
+        }
+
+        document.getElementById("melding").textContent =
+          "Scan klaar.";
+
+      } catch (fout) {
+        document.getElementById("melding").textContent =
+          "Verbinding mislukt. Bezoek niet opnieuw scannen zonder eerst te controleren.";
+      }
+
+      registreren = false;
+    }
+
+    async function afmelden() {
+      if (scanner && bezig) {
+        try {
+          await scanner.stop();
+        } catch (e) {}
+      }
+
+      bezig = false;
+      teamToken = "";
+      document.getElementById("scanner").hidden = true;
+      document.getElementById("login").hidden = false;
+      document.getElementById("resultaat").textContent = "";
+      document.getElementById("melding").textContent =
+        "Je bent afgemeld.";
     }
   </script>
 </body>
